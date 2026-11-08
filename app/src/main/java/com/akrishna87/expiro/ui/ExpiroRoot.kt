@@ -7,6 +7,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.text.format.DateFormat
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -209,6 +212,11 @@ private fun ItemsScreen(
     val categories = remember(all) { all.map { it.category }.filter { it.isNotEmpty() }.distinct().sorted() }
     val grouped = filter.sort == SortOrder.EXPIRY && filter.status == StatusFilter.ALL
 
+    val context = LocalContext.current
+    val voice = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
+        Voice.text(result)?.let { spoken -> onFilter { it.copy(query = spoken) } }
+    }
+
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -237,6 +245,11 @@ private fun ItemsScreen(
                         IconButton(onClick = { onFilter { it.copy(query = "") } }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear search")
                         }
+                    } else {
+                        IconButton(
+                            onClick = { voice.launchVoice(context, "Say the item to search for") },
+                            modifier = Modifier.semantics { contentDescription = "Search by voice" },
+                        ) { Text("🎤") }
                     }
                 },
                 singleLine = true,

@@ -35,7 +35,7 @@ private val sections = listOf(
     HelpSection(
         "Quick start",
         "1. On the Items tab, tap the + button.\n" +
-            "2. Type the item name.\n" +
+            "2. Type the item name, or tap the 🎤 microphone in the name box and say it.\n" +
             "3. Enter how many you have (Count) and the weight of ONE pack (Weight each), then pick the unit: g, kg, ml or l.\n" +
             "4. Set the expiry date. Tap the date to open the calendar, or use the quick buttons (+1 week, +1 month...).\n" +
             "5. Tap Add item.\n\n" +
@@ -59,7 +59,7 @@ private val sections = listOf(
     ),
     HelpSection(
         "Search, filter and sort",
-        "• The search box looks in names, notes and categories.\n" +
+        "• The search box looks in names, notes and categories. Tap the 🎤 microphone in it to search by voice.\n" +
             "• Use the chips under it to filter by All, Expired, Soon or Fresh. Once you give items a category, category chips appear too; tap one to filter, tap it again to clear.\n" +
             "• \"Sort\" changes the order: by expiry date, by name, or by recently added.",
     ),

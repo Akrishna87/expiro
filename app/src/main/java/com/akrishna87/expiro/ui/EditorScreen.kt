@@ -7,6 +7,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -117,6 +119,9 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
         if (ok && f != null) adopt(Uri.fromFile(f), f) else f?.delete()
     }
     val preview = rememberPhoto(photoPath, 900)
+    val voiceName = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        Voice.text(result)?.let { spoken -> name = spoken.replaceFirstChar { it.uppercase() } }
+    }
 
     var expiryPhoto by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -237,6 +242,12 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
         ) {
             OutlinedTextField(
                 value = name, onValueChange = { name = it }, label = { Text("Item name") },
+                trailingIcon = {
+                    IconButton(
+                        onClick = { voiceName.launchVoice(context, "Say the item name") },
+                        modifier = Modifier.semantics { contentDescription = "Enter name by voice" },
+                    ) { Text("🎤") }
+                },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
