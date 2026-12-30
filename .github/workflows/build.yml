@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   # Releases are tagged v<MAJOR_MINOR>.<run number>. Bump this for a bigger version change.
@@ -34,8 +34,10 @@ jobs:
 
   # Every push to main: build a signed APK and publish it as a new GitHub Release (tag created automatically).
   release:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
