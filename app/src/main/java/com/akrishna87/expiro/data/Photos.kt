@@ -19,7 +19,9 @@ import kotlin.math.min
 /** Stores item photos as downscaled JPEGs in the app's private storage. */
 object Photos {
     private const val MAX_SIDE = 1280
-    private val cache = LruCache<String, Bitmap>(40)
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "photos").apply { mkdirs() }
 

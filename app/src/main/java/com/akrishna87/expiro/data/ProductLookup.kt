@@ -37,12 +37,18 @@ object ProductLookup {
         }
     }
 
-    /** "500 g", "1,5 L", "33 cl" -> weight + unit label (cl is converted to ml). */
+    private val thousands = Regex("""[1-9]\d{0,2}[.,]\d{3}""")
+
+    /** "500 g", "1,5 L", "1,000 g", "33 cl" -> weight + unit label (cl is converted to ml). */
     internal fun parseQuantity(text: String): Pair<Double?, String?> {
         val m = Regex("""(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\b""", RegexOption.IGNORE_CASE).find(text)
             ?: return null to null
-        val n = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null to null
-        return when (m.groupValues[2].lowercase()) {
+        val unit = m.groupValues[2].lowercase()
+        var number = m.groupValues[1].replace(',', '.')
+        // "1,000 g" is a thousand grams, but "1.250 kg" is a decimal.
+        if (unit in setOf("g", "ml") && thousands.matches(number)) number = number.replace(".", "")
+        val n = number.toDoubleOrNull() ?: return null to null
+        return when (unit) {
             "kg" -> n to "kg"
             "g" -> n to "g"
             "ml" -> n to "ml"

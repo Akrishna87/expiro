@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.time.LocalTime
 
 enum class StatusFilter(val label: String) { ALL("All"), EXPIRED("Expired"), SOON("Soon"), FRESH("Fresh") }
@@ -68,9 +69,12 @@ class ItemsViewModel(app: Application) : AndroidViewModel(app) {
 
     val filter = MutableStateFlow(FilterState())
 
+    /** Updated whenever the app comes to the front, so day counts don't go stale overnight. */
+    val today = MutableStateFlow(LocalDate.now())
+
     /** Items after search / filter / sort are applied. */
     val visible: StateFlow<List<Item>> =
-        combine(active, filter, reminderDays) { items, f, days ->
+        combine(active, filter, reminderDays, today) { items, f, days, date ->
             val q = f.query.trim()
             val filtered = items.filter { item ->
                 val matchesQuery = q.isEmpty() ||
@@ -79,9 +83,9 @@ class ItemsViewModel(app: Application) : AndroidViewModel(app) {
                     item.category.contains(q, ignoreCase = true)
                 val matchesStatus = when (f.status) {
                     StatusFilter.ALL -> true
-                    StatusFilter.EXPIRED -> item.status(days) == ExpiryStatus.EXPIRED
-                    StatusFilter.SOON -> item.status(days) == ExpiryStatus.SOON
-                    StatusFilter.FRESH -> item.status(days) == ExpiryStatus.FRESH
+                    StatusFilter.EXPIRED -> item.status(days, date) == ExpiryStatus.EXPIRED
+                    StatusFilter.SOON -> item.status(days, date) == ExpiryStatus.SOON
+                    StatusFilter.FRESH -> item.status(days, date) == ExpiryStatus.FRESH
                 }
                 val matchesCategory = f.category == null || item.category == f.category
                 matchesQuery && matchesStatus && matchesCategory
@@ -117,6 +121,7 @@ class ItemsViewModel(app: Application) : AndroidViewModel(app) {
     fun setReminderDays(days: Int) = viewModelScope.launch {
         settings.setReminderDays(days)
         ReminderScheduler.checkNow(expiro)
+        ExpiroWidget.refresh(expiro)
     }
 
     fun setReminderTime(time: LocalTime) = viewModelScope.launch {

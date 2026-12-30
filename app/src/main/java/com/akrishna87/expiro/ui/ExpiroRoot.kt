@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -63,6 +64,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,11 +78,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.akrishna87.expiro.data.ExpiryStatus
 import com.akrishna87.expiro.data.Item
 import com.akrishna87.expiro.data.SettingsStore
 import com.akrishna87.expiro.data.status
+import java.io.Serializable
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -91,7 +96,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     SETTINGS("Settings", Icons.Default.Settings),
 }
 
-private data class EditorTarget(val item: Item?)
+private data class EditorTarget(val item: Item?) : Serializable
 
 private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
@@ -99,7 +104,7 @@ private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofLocalizedDate(Fo
 @Composable
 fun ExpiroRoot(vm: ItemsViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(Tab.ITEMS) }
-    var editor by remember { mutableStateOf<EditorTarget?>(null) }
+    var editor by rememberSaveable { mutableStateOf<EditorTarget?>(null) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
 
     val all by vm.active.collectAsState()
@@ -109,6 +114,12 @@ fun ExpiroRoot(vm: ItemsViewModel = viewModel()) {
     val reminderTime by vm.reminderTime.collectAsState()
     val filter by vm.filter.collectAsState()
     val helpSeen by vm.helpSeen.collectAsState()
+    val today by vm.today.collectAsState()
+
+    LifecycleResumeEffect(vm) {
+        vm.today.value = LocalDate.now()
+        onPauseOrDispose {}
+    }
 
     if (showHelp) {
         BackHandler { showHelp = false }
@@ -174,15 +185,17 @@ fun ExpiroRoot(vm: ItemsViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
-                Tab.ITEMS -> ItemsScreen(
-                    all = all,
-                    visible = visible,
-                    filter = filter,
-                    reminderDays = reminderDays,
-                    onFilter = vm::updateFilter,
-                    onOpen = { editor = EditorTarget(it) },
-                    onUsedUp = { vm.setAvailable(it, false) },
-                )
+                Tab.ITEMS -> key(today) { // redraw all day counts when the date changes
+                    ItemsScreen(
+                        all = all,
+                        visible = visible,
+                        filter = filter,
+                        reminderDays = reminderDays,
+                        onFilter = vm::updateFilter,
+                        onOpen = { editor = EditorTarget(it) },
+                        onUsedUp = { vm.setAvailable(it, false) },
+                    )
+                }
                 Tab.HISTORY -> HistoryScreen(history, vm::setAvailable, vm::delete)
                 Tab.SETTINGS -> SettingsScreen(
                     reminderDays, reminderTime, vm::setReminderDays, vm::setReminderTime,
@@ -504,7 +517,7 @@ private fun SettingsScreen(
     }
 
     Column(
-        Modifier.padding(16.dp).fillMaxSize(),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {

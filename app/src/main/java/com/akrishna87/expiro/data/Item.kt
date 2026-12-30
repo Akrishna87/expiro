@@ -2,6 +2,7 @@ package com.akrishna87.expiro.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import java.io.Serializable
 import java.time.LocalDate
 
 enum class WeightUnit(val label: String) {
@@ -30,9 +31,9 @@ data class Item(
     /** One of [Categories.all], or "" for none. */
     val category: String = "",
     val notes: String = "",
-    /** Reserved for the photo feature. */
+    /** Path of the photo in private storage, or null. */
     val photoUri: String? = null,
-) {
+) : Serializable {
     val expiryDate: LocalDate get() = LocalDate.ofEpochDay(expiryEpochDay)
 
     fun daysLeft(today: LocalDate = LocalDate.now()): Long = expiryEpochDay - today.toEpochDay()

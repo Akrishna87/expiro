@@ -5,7 +5,7 @@ A simple Android app to track what you have and when it expires.
 - Add an item with **name**, **count**, **weight per unit** (g, kg, ml, l) and **expiry date**
 - Get a **notification** before it expires (you choose how many days) and again on the expiry day
 - Mark items as **used up** (from the app or straight from the notification) and restore them later
-- Everything is stored on the phone — no account, no internet needed
+- Items are stored on the phone, with no account. Internet is only used to look up a scanned barcode on Open Food Facts and to download the text reader
 
 Requires Android 8.0 (API 26) or newer.
 
@@ -21,7 +21,7 @@ Requires Android 8.0 (API 26) or newer.
 ./gradlew assembleDebug
 ```
 
-Needs JDK 17 and the Android SDK (compileSdk 34). CI builds a debug APK on every push.
+Needs JDK 17 and the Android SDK (compileSdk 34). CI runs the unit tests and a debug build on every pull request.
 
 ## Publishing a release
 
@@ -40,4 +40,4 @@ Updates must be signed with the same key every time, so keep the keystore safe (
 
 ## How reminders work
 
-A background job runs daily around 09:00 and notifies once when an item enters the reminder window and once on the expiry day. Changing the setting or adding an item triggers an immediate check.
+A background job runs daily around the reminder time (09:00 by default) and notifies once when an item enters the reminder window and once on the expiry day. Changing the setting or adding an item triggers an immediate check.

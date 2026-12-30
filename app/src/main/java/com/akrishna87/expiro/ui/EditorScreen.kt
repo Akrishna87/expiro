@@ -1,7 +1,10 @@
 package com.akrishna87.expiro.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +48,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -108,6 +112,8 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
                 Photos.delete(newPhoto)
                 newPhoto = saved
                 photoPath = saved
+            } else {
+                Toast.makeText(context, "Couldn't load that photo", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -132,7 +138,9 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
         }
         try {
             val image = InputImage.fromFilePath(context, Photos.uriFor(context, file))
-            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            recognizer.process(image)
+                .addOnCompleteListener { recognizer.close() }
                 .addOnSuccessListener { result ->
                     file.delete()
                     val date = DateParser.findExpiry(result.text)
@@ -293,23 +301,15 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
                 onClick = {
                     val f = Photos.newCameraFile(context)
                     expiryPhoto = f.absolutePath
-                    expiryCamera.launch(Photos.uriFor(context, f))
+                    expiryCamera.launchCamera(context, f)
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Read date from pack (camera)") }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickDate("+1 week") { it.plusWeeks(1) }.let { (label, f) ->
-                    AssistChip(onClick = { expiryDay = f(LocalDate.now()).toEpochDay() }, label = { Text(label) })
-                }
-                QuickDate("+1 month") { it.plusMonths(1) }.let { (label, f) ->
-                    AssistChip(onClick = { expiryDay = f(LocalDate.now()).toEpochDay() }, label = { Text(label) })
-                }
-                QuickDate("+3 months") { it.plusMonths(3) }.let { (label, f) ->
-                    AssistChip(onClick = { expiryDay = f(LocalDate.now()).toEpochDay() }, label = { Text(label) })
-                }
-                QuickDate("+1 year") { it.plusYears(1) }.let { (label, f) ->
-                    AssistChip(onClick = { expiryDay = f(LocalDate.now()).toEpochDay() }, label = { Text(label) })
-                }
+                QuickDate("+1 week") { expiryDay = LocalDate.now().plusWeeks(1).toEpochDay() }
+                QuickDate("+1 month") { expiryDay = LocalDate.now().plusMonths(1).toEpochDay() }
+                QuickDate("+3 months") { expiryDay = LocalDate.now().plusMonths(3).toEpochDay() }
+                QuickDate("+1 year") { expiryDay = LocalDate.now().plusYears(1).toEpochDay() }
             }
 
             SectionLabel("Location / category")
@@ -342,7 +342,7 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
                 OutlinedButton(onClick = {
                     val f = Photos.newCameraFile(context)
                     cameraFile = f.absolutePath
-                    camera.launch(Photos.uriFor(context, f))
+                    camera.launchCamera(context, f)
                 }) { Text("Camera") }
                 OutlinedButton(onClick = {
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -374,9 +374,11 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
     }
 
     if (showPicker) {
+        val date = LocalDate.ofEpochDay(expiryDay)
         val state = rememberDatePickerState(
-            initialSelectedDateMillis =
-                LocalDate.ofEpochDay(expiryDay).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            // The picker crashes on a year outside its range, which an imported backup can contain.
+            initialSelectedDateMillis = date.takeIf { it.year in DatePickerDefaults.YearRange }
+                ?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
         )
         DatePickerDialog(
             onDismissRequest = { showPicker = false },
@@ -393,7 +395,19 @@ fun EditorScreen(initial: Item?, onCancel: () -> Unit, onSave: (Item) -> Unit, o
     }
 }
 
-private fun QuickDate(label: String, f: (LocalDate) -> LocalDate): Pair<String, (LocalDate) -> LocalDate> = label to f
+@Composable
+private fun QuickDate(label: String, onClick: () -> Unit) {
+    AssistChip(onClick = onClick, label = { Text(label) })
+}
+
+/** Opens the camera app, or explains if there is none (launching would crash). */
+private fun ManagedActivityResultLauncher<Uri, Boolean>.launchCamera(context: Context, file: File) {
+    try {
+        launch(Photos.uriFor(context, file))
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, "No camera app found on this phone", Toast.LENGTH_LONG).show()
+    }
+}
 
 @Composable
 private fun SectionLabel(text: String) {
