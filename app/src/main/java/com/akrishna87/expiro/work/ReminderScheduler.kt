@@ -6,27 +6,33 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 
 object ReminderScheduler {
     private const val DAILY = "expiro_daily_check"
     private const val NOW = "expiro_check_now"
 
-    /** Runs once a day at [time]. WorkManager re-schedules itself after a reboot. */
-    fun schedule(context: Context, time: LocalTime) {
+    /**
+     * Makes the next daily check run at [time]. Later runs repeat 24 h after the previous one, so
+     * [ExpiryCheckWorker] calls this again on every run to stay on the chosen time.
+     */
+    fun schedule(
+        context: Context,
+        time: LocalTime,
+        policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE,
+    ) {
         val now = LocalDateTime.now()
         var next = now.toLocalDate().atTime(time)
         if (!next.isAfter(now)) next = next.plusDays(1)
-        val delay = Duration.between(now, next).toMinutes()
 
         val request = PeriodicWorkRequestBuilder<ExpiryCheckWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(delay, TimeUnit.MINUTES)
+            .setNextScheduleTimeOverride(next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE, request)
+            .enqueueUniquePeriodicWork(DAILY, policy, request)
     }
 
     /** Immediate check, e.g. after adding an item or changing the reminder setting. */

@@ -1,6 +1,7 @@
 package com.akrishna87.expiro
 
 import android.app.Application
+import androidx.work.ExistingPeriodicWorkPolicy
 import com.akrishna87.expiro.data.AppDatabase
 import com.akrishna87.expiro.data.SettingsStore
 import com.akrishna87.expiro.work.Notifications
@@ -18,7 +19,10 @@ class ExpiroApp : Application() {
         super.onCreate()
         Notifications.createChannel(this)
         CoroutineScope(Dispatchers.Default).launch {
-            ReminderScheduler.schedule(this@ExpiroApp, settings.reminderTime.first())
+            // KEEP: this also runs when WorkManager starts the app for the daily check, which must not be moved.
+            ReminderScheduler.schedule(
+                this@ExpiroApp, settings.reminderTime.first(), ExistingPeriodicWorkPolicy.KEEP,
+            )
         }
     }
 }

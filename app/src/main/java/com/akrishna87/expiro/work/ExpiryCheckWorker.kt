@@ -26,11 +26,12 @@ class ExpiryCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
                 daysLeft <= reminderDays -> 1
                 else -> 0
             }
-            if (stage > item.notifiedStage) {
-                Notifications.notifyExpiry(applicationContext, item, daysLeft)
+            // If notifications are off, leave the stage alone so the reminder is sent once they are allowed.
+            if (stage > item.notifiedStage && Notifications.notifyExpiry(applicationContext, item, daysLeft)) {
                 dao.setNotifiedStage(item.id, stage)
             }
         }
+        ReminderScheduler.schedule(applicationContext, app.settings.reminderTime.first())
         return Result.success()
     }
 }

@@ -1,16 +1,13 @@
 package com.akrishna87.expiro.work
 
-import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.akrishna87.expiro.MainActivity
 import com.akrishna87.expiro.R
 import com.akrishna87.expiro.data.Item
@@ -19,21 +16,19 @@ object Notifications {
     const val CHANNEL_ID = "expiry_reminders"
 
     fun createChannel(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                context.getString(R.string.channel_name),
-                NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { description = context.getString(R.string.channel_description) }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply { description = context.getString(R.string.channel_description) }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
-    fun notifyExpiry(context: Context, item: Item, daysLeft: Long) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) return
+    /** Returns false if notifications are turned off for the app, so nothing was shown. */
+    @SuppressLint("MissingPermission") // areNotificationsEnabled() covers POST_NOTIFICATIONS
+    fun notifyExpiry(context: Context, item: Item, daysLeft: Long): Boolean {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return false
 
         val id = item.id.toInt()
         val text = when {
@@ -64,7 +59,8 @@ object Notifications {
             .addAction(0, context.getString(R.string.action_mark_used), markUsed)
             .build()
 
-        NotificationManagerCompat.from(context).notify(id, notification)
+        manager.notify(id, notification)
+        return true
     }
 
     fun cancel(context: Context, itemId: Long) {
